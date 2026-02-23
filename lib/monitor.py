@@ -24,7 +24,7 @@ class Monitor:
     target: str              # file path or PID string
     poll_interval: int       # seconds
     post_fn: Callable        # async fn(channel_id, text) -> None
-    task: asyncio.Task | None = field(default=None, repr=False)
+    task: asyncio.Task | None = field(default=None, init=False, repr=False)
     _last_offset: int = field(default=0, init=False, repr=False)
     _last_post_ts: float = field(default=0.0, init=False, repr=False)
     _first_poll: bool = field(default=True, init=False, repr=False)
