@@ -1,7 +1,6 @@
 import asyncio
 import json
 import os
-from typing import Any
 
 STATE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "state.json")
 _lock = asyncio.Lock()
@@ -41,5 +40,6 @@ async def set_agent(channel_id: str, config: dict) -> None:
 async def remove_agent(channel_id: str) -> None:
     async with _lock:
         data = await _read()
-        data.get("agents", {}).pop(channel_id, None)
-        await _write(data)
+        if channel_id in data.get("agents", {}):
+            data["agents"].pop(channel_id)
+            await _write(data)
