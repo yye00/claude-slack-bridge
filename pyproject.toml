@@ -1,0 +1,13 @@
+[project]
+name = "claude-slack-bridge"
+version = "0.1.0"
+description = "Slack bot bridge to Claude Code agents"
+requires-python = ">=3.11"
+dependencies = [
+    "slack-bolt>=1.21.0",
+    "slack-sdk>=3.31.0",
+    "claude-agent-sdk>=0.1.39",
+    "python-dotenv>=1.0.0",
+    "aiofiles>=23.0.0",
+    "anyio>=4.0.0",
+]
