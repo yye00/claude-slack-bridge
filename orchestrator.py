@@ -289,9 +289,6 @@ async def _cmd_memory_clear(parts: list[str], event, client, say) -> str:
 
     if confirmed:
         await clear_memory(agent["cwd"])
-        worker = workers.get(channel_id)
-        if worker:
-            await worker.clear_memory_file()
         return f"🗑️ Memory cleared for <#{channel_id}>."
     return "Aborted."
 
