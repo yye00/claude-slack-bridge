@@ -32,7 +32,7 @@ async def clear_memory(cwd: str) -> None:
             await f.write("")
 
 
-async def truncate_to_token_limit(content: str, max_tokens: int) -> str:
+def truncate_to_token_limit(content: str, max_tokens: int) -> str:
     """Keep the most recent content within max_tokens (heuristic: 1 token ≈ 4 chars)."""
     max_chars = max_tokens * 4
     if len(content) <= max_chars:
