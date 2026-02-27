@@ -1,6 +1,6 @@
-# Slacker
+# Claude Slack Bridge
 
-Slacker — a Slack bot that connects Slack channels to Claude Code agents running on your local machine.
+Claude Slack Bridge — a Slack bot that connects Slack channels to Claude Code agents running on your local machine.
 
 ---
 
@@ -16,7 +16,7 @@ Slacker — a Slack bot that connects Slack channels to Claude Code agents runni
 8. [Invite the Bot to Your Channels](#8-invite-the-bot-to-your-channels)
 9. [Find Your Channel IDs](#9-find-your-channel-ids)
 10. [Fill In `.env`](#10-fill-in-env)
-11. [Run Slacker](#11-run-slacker)
+11. [Run Claude Slack Bridge](#11-run-claude-slack-bridge)
 12. [Basic Usage](#12-basic-usage)
 13. [Systemd Service (optional)](#13-systemd-service-optional)
 14. [Ops Command Reference](#14-ops-command-reference)
@@ -53,7 +53,7 @@ Otherwise, create a free personal workspace:
    > There is also a "From an app manifest" option which lets you paste a config file. If you prefer that approach, use the manifest at the end of this section instead of steps 3-8.
 
 4. Fill in:
-   - **App Name:** `Slacker` (or anything you like — this is the bot's display name in Slack)
+   - **App Name:** `Claude Slack Bridge` (or anything you like — this is the bot's display name in Slack)
    - **Pick a workspace:** choose your workspace from the dropdown
 
 5. Click **Create App**. You'll land on the app's **Basic Information** page.
@@ -71,12 +71,12 @@ Instead of clicking through steps 3–8, you can paste this JSON manifest which 
 ```json
 {
   "display_information": {
-    "name": "Slacker",
+    "name": "Claude Slack Bridge",
     "description": "Claude Code agent bridge"
   },
   "features": {
     "bot_user": {
-      "display_name": "Slacker",
+      "display_name": "Claude Slack Bridge",
       "always_online": true
     }
   },
@@ -129,7 +129,7 @@ Socket Mode lets the bot connect to Slack over a WebSocket without needing a pub
 2. Toggle **Enable Socket Mode** to **ON**.
 
 3. A dialog appears asking you to name and create an App-Level Token:
-   - **Token Name:** `slacker-socket` (any name is fine)
+   - **Token Name:** `claude-slack-bridge-socket` (any name is fine)
    - **Scopes:** click **Add Scope** and add `connections:write`
 
 4. Click **Generate**.
@@ -246,11 +246,11 @@ The bot must be explicitly invited to each channel. It does not join automatical
 For **each channel** (including `#claude-ops`):
 
 1. Open the channel in Slack
-2. Type `/invite @Slacker` and press Enter
-   > Replace `Slacker` with whatever name you gave your bot in step 2.
-3. You should see: *"Slacker was added to #channel-name"*
+2. Type `/invite @Claude Slack Bridge` and press Enter
+   > Replace `Claude Slack Bridge` with whatever name you gave your bot in step 2.
+3. You should see: *"Claude Slack Bridge was added to #channel-name"*
 
-You need to do this for `#claude-ops` and every project channel before spawning a worker into it. If you forget, Slacker will warn you after the `spawn` command.
+You need to do this for `#claude-ops` and every project channel before spawning a worker into it. If you forget, the bot will warn you after the `spawn` command.
 
 ---
 
@@ -307,12 +307,12 @@ Leave everything else at the defaults for now.
 
 ---
 
-## 11. Run Slacker
+## 11. Run Claude Slack Bridge
 
 **First, run setup** (if you haven't already):
 
 ```bash
-cd /home/captain/work/tools/slacker
+cd /path/to/claude-slack-bridge
 ./setup.sh
 ```
 
@@ -322,7 +322,7 @@ cd /home/captain/work/tools/slacker
 claude login
 ```
 
-Follow the prompts — this links Slacker to your Claude Max account. You only need to do this once.
+Follow the prompts — this links the bridge to your Claude Max account. You only need to do this once.
 
 **Start the bot:**
 
@@ -415,7 +415,7 @@ Claude polls the file every 30 seconds and only notifies you if something signif
 
 ## 13. Systemd Service (optional)
 
-To keep Slacker running permanently (survives reboots, auto-restarts on crash):
+To keep Claude Slack Bridge running permanently (survives reboots, auto-restarts on crash):
 
 **First, edit `claude-slack-bridge.service`** and update the hardcoded paths to match your installation directory, then install it as a user service:
 
@@ -563,7 +563,7 @@ spawn #my-project /home/captain/projects/myapp read-only
 
 ## 17. Progress Tracking
 
-For queries that take more than a few seconds, Slacker keeps you informed automatically.
+For queries that take more than a few seconds, Claude Slack Bridge keeps you informed automatically.
 
 ### Heartbeat
 
@@ -571,7 +571,7 @@ The `⏳ Thinking...` placeholder is silently edited every 60 seconds to show el
 
 ### Milestone notifications
 
-At key intervals Slacker posts a **new** message (so you get a notification) with:
+At key intervals the bot posts a **new** message (so you get a notification) with:
 
 - Elapsed time and session label (if set)
 - Last 5 tool calls with their age
@@ -594,7 +594,7 @@ If the service restarts while a query is in flight, the orphaned `⏳ Thinking..
 
 You can share files with Claude directly from Slack. Upload any file (code, logs, screenshots, documents) to a project channel and the agent will receive the file path alongside your message.
 
-Files are downloaded to `/tmp/slacker-files/{channel_id}/` and cached — the same file is not re-downloaded if it's already present. The agent sees the file's local path, name, size, and MIME type.
+Files are downloaded to `/tmp/claude-slack-bridge-files/{channel_id}/` and cached — the same file is not re-downloaded if it's already present. The agent sees the file's local path, name, size, and MIME type.
 
 > The `files:read` OAuth scope (step 4) is required for file downloads to work.
 
@@ -625,7 +625,7 @@ All settings go in `.env`. Required values are marked; the rest are optional wit
 
 **Bot doesn't respond at all**
 - Confirm Socket Mode is enabled (step 3)
-- Confirm the bot is invited to `#claude-ops` (step 8) — type `/invite @Slacker`
+- Confirm the bot is invited to `#claude-ops` (step 8) — type `/invite @Claude Slack Bridge`
 - Check the terminal running `orchestrator.py` for errors
 - Confirm both tokens in `.env` are correct — a common mistake is swapping `xapp-` and `xoxb-`
 
@@ -635,7 +635,7 @@ All settings go in `.env`. Required values are marked; the rest are optional wit
 
 **"not_in_channel" error after spawn**
 - The bot hasn't been invited to the target channel yet
-- Go to that channel and type `/invite @Slacker`, then retry
+- Go to that channel and type `/invite @Claude Slack Bridge`, then retry
 
 **"Claude CLI not found" or auth error**
 - Run `claude login` to re-authenticate your Claude Max session
