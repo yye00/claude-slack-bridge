@@ -647,8 +647,11 @@ async def main():
             text = event.get("text", "").strip()
             # Strip @mention prefix if present
             text = re.sub(r"^<@\w+>\s*", "", text).strip()
-            session_key = event.get("thread_ts") or event["ts"]
-            reply_thread_ts = event.get("thread_ts")  # None for top-level → reply in main channel
+            # Use channel_id as session key so all messages in the channel share
+            # the same Claude session. User can use !new session to reset.
+            session_key = channel_id
+            # Reply in main channel (thread_ts=None) unless user is already in a thread
+            reply_thread_ts = event.get("thread_ts")
             user = event.get("user", "unknown")
 
             # Intercept `!restart` / `!restart agent` before it reaches the worker.
@@ -698,25 +701,21 @@ async def main():
 
     _log(f"Restored {len(agents)} agent(s) from state")
 
-    # Auto-replay any messages that were in-flight when the service last
-    # restarted.  The worker persists _last_message at the start of every
-    # handle_message() call and clears it on normal completion; if we find
-    # one here it means the service was restarted before the query finished.
+    # Auto-replay disabled to prevent restart loops.
+    # Previously, if a message caused the service to restart (either via the
+    # !restart command or by asking Claude to restart the service), it would
+    # be replayed on startup, causing an infinite restart loop.
+    # Users must manually resend interrupted messages after a service restart.
     for channel_id, w in list(workers.items()):
         if w._last_message:
             lm = w._last_message
             _log(
-                f"Auto-replaying interrupted message for #{w.channel_name}: "
-                f"{lm['text'][:80]}"
+                f"Skipping auto-replay for #{w.channel_name}: {lm['text'][:80]} "
+                "(auto-replay disabled to prevent restart loops)"
             )
-            asyncio.create_task(
-                w.handle_message(
-                    lm["text"],
-                    lm["thread_ts"],
-                    lm["user"],
-                    reply_thread_ts=lm.get("reply_thread_ts"),
-                )
-            )
+            # Clear the saved message so it doesn't accumulate
+            w._last_message = None
+            asyncio.create_task(w._save_state())
 
     handler = AsyncSocketModeHandler(app, os.environ["SLACK_APP_TOKEN"])
 
