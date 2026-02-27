@@ -1,18 +1,38 @@
 [Unit]
 Description=Claude Agent Slack Bridge
-After=network.target
+After=network-online.target
 Wants=network-online.target
+# Disable restart rate-limiting — this must be in [Unit], not [Service]
+StartLimitIntervalSec=0
 
 [Service]
-Type=simple
-User=captain
 WorkingDirectory=/home/captain/work/tools/slacker
-EnvironmentFile=/home/captain/work/tools/slacker/.env
-ExecStart=/home/captain/work/tools/slacker/.venv/bin/python orchestrator.py
+EnvironmentFile=-/home/captain/work/tools/slacker/.env
+Environment="PATH=/home/captain/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/home/captain/work/tools/slacker/.venv/bin/python -u orchestrator.py
 Restart=always
-RestartSec=5
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+# No memory ceiling — allow Claude workers to use as much RAM as needed
+MemoryMax=infinity
+MemoryHigh=infinity
+MemorySwapMax=infinity
+
+# Opt this service out of systemd-oomd targeting under memory pressure
+# Valid values: auto (default), kill. Omitting = default oomd behaviour.
+# We set OOMPolicy=continue + OOMScoreAdjust=-500 below for kernel OOM protection.
+ManagedOOMMemoryPressure=auto
+
+# If the kernel OOM killer does fire, don't tear down the whole service
+OOMPolicy=continue
+
+# Make this service's processes much less likely to be OOM-killed than normal
+# Range: -1000 (never kill) to 1000 (kill first). -500 gives strong protection.
+OOMScoreAdjust=-500
 StandardOutput=append:/home/captain/work/tools/slacker/logs/orchestrator.log
 StandardError=append:/home/captain/work/tools/slacker/logs/orchestrator.log
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

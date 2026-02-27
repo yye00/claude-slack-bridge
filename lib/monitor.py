@@ -151,6 +151,7 @@ def start_monitor(
     poll_interval: int,
     post_fn: Callable,
     cwd: str,
+    initial_offset: int = 0,
 ) -> Monitor:
     """Create and start a monitor asyncio.Task. Returns the Monitor."""
     monitor = Monitor(
@@ -161,6 +162,7 @@ def start_monitor(
         poll_interval=poll_interval,
         post_fn=post_fn,
     )
+    monitor._last_offset = initial_offset
     if monitor_type == "logfile":
         coro = _run_logfile_monitor(monitor, cwd)
     elif monitor_type == "process":

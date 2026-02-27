@@ -39,11 +39,13 @@ fi
 
 # 6. Check claude login session
 echo "Checking Claude session..."
-if .venv/bin/claude --version &>/dev/null; then
-    echo "✅ Claude CLI available: $(.venv/bin/claude --version 2>&1 | head -1)"
+CLAUDE_BIN=$(command -v claude 2>/dev/null)
+if [ -n "$CLAUDE_BIN" ] && "$CLAUDE_BIN" --version &>/dev/null; then
+    echo "✅ Claude CLI available: $("$CLAUDE_BIN" --version 2>&1 | head -1)"
 else
-    echo "⚠️  Could not verify Claude session."
-    echo "    Run: .venv/bin/claude login"
+    echo "⚠️  Could not find 'claude' on PATH."
+    echo "    Install Claude Code: https://claude.ai/claude-code"
+    echo "    Then run: claude login"
 fi
 
 echo ""

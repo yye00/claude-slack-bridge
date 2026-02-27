@@ -7,3 +7,5 @@ logs/*.log
 *.egg-info/
 dist/
 .pytest_cache/
+state.json
+.claude-memory/
