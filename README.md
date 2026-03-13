@@ -24,8 +24,9 @@ Claude Slack Bridge — a Slack bot that connects Slack channels to Claude Code 
 16. [Permission Profiles](#16-permission-profiles)
 17. [Progress Tracking](#17-progress-tracking)
 18. [File Attachments](#18-file-attachments)
-19. [Configuration Reference](#19-configuration-reference)
-20. [Troubleshooting](#troubleshooting)
+19. [Auto Features](#19-auto-features)
+20. [Configuration Reference](#20-configuration-reference)
+21. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -87,6 +88,7 @@ Instead of clicking through steps 3–8, you can paste this JSON manifest which 
         "channels:read",
         "chat:write",
         "files:read",
+        "files:write",
         "groups:history",
         "groups:read",
         "im:history",
@@ -164,6 +166,7 @@ This tells Slack what the bot is allowed to do.
    | `channels:read` | See channel names and IDs |
    | `chat:write` | Post messages |
    | `files:read` | Download file attachments shared in channels |
+   | `files:write` | Upload files to channels (for auto-upload of referenced files) |
    | `groups:history` | Read messages in private channels |
    | `groups:read` | See private channel info |
    | `im:history` | Read direct messages |
@@ -341,7 +344,7 @@ Bolt app is running!
 **Verify it works** — go to `#claude-ops` in Slack and type:
 
 ```
-help
+!help
 ```
 
 The bot should respond with the full command reference within a few seconds. If nothing happens after 10 seconds, check the terminal for error messages.
@@ -350,12 +353,14 @@ The bot should respond with the full command reference within a few seconds. If 
 
 ## 12. Basic Usage
 
-All commands are typed as plain messages in `#claude-ops`. No slash commands needed.
+All commands use a `!` prefix — Slack intercepts `/commands` as native slash commands, so we use `!` instead.
 
 ### Spawn your first agent
 
+In `#claude-ops`:
+
 ```
-spawn #my-project /home/captain/projects/myapp dev
+!spawn #my-project /home/captain/projects/myapp dev
 ```
 
 - `#my-project` — the Slack channel to assign the agent to
@@ -372,33 +377,49 @@ Go to `#my-project` and just type normally:
 what files are in this directory?
 ```
 
-The bot posts a `⏳ Thinking...` placeholder immediately, then streams the response when done. Each Slack **thread** is a separate Claude session — reply in a thread to continue that conversation.
+The bot posts a `⏳ Thinking...` placeholder immediately, then updates it with the response when done. All messages in the channel share the same Claude session by default — use `!new` to start a fresh session.
 
 ### Named sessions
 
-Start a thread with a name to help you track long-running tasks:
+Start a named session to help you track long-running tasks:
 
 ```
 !new session bobfix
 ```
 
-The label appears in progress updates and milestone notifications so you can tell sessions apart at a glance.
+The label appears in progress updates and milestone notifications so you can tell sessions apart at a glance. You can also specify a model:
+
+```
+!new session --model claude-opus-4-6
+```
+
+### Refresh a session
+
+When a session's context gets too long, hand off to a fresh session with an auto-generated orientation:
+
+```
+!refresh
+```
+
+This queries the current session to generate a summary, starts a new session, and passes the orientation to it.
 
 ### Useful ops commands
 
+In `#claude-ops`:
+
 ```
-list                              — show all agents and their status
-status #my-project                — detailed view of one agent
-restart #my-project               — restart agent in-place (keeps config, clears sessions)
-memory view #my-project           — see what the agent has memorised
-kill #my-project                  — shut down the agent
+!list                              — show all agents and their status
+!status #my-project                — detailed view of one agent
+!restart #my-project               — restart agent in-place (keeps config, clears sessions)
+!memory view #my-project           — see what the agent has memorised
+!kill #my-project                  — shut down the agent
 ```
 
 ### Clone or move an agent
 
 ```
-invite #staging to #production    — clone an agent's config into another channel
-move #staging to #production      — clone then kill the source
+!invite #staging to #production    — clone an agent's config into another channel
+!move #staging to #production      — clone then kill the source
 ```
 
 ### Monitor a log file
@@ -442,6 +463,8 @@ systemctl --user status claude-slack-bridge
 View logs:
 
 ```bash
+journalctl --user -u claude-slack-bridge -f
+# or directly:
 tail -f logs/orchestrator.log
 ```
 
@@ -456,51 +479,52 @@ systemctl --user stop claude-slack-bridge
 
 ## 14. Ops Command Reference
 
-All commands are typed in `#claude-ops`. Channel references accept Slack mentions (`<#C123|name>`), `#name`, or plain `name`.
+All commands are typed in `#claude-ops` with a `!` prefix. Channel references accept Slack mentions (`<#C123|name>`), `#name`, or plain `name`.
 
 ### Agent lifecycle
 
 | Command | Description |
 |---|---|
-| `spawn #channel /path [profile]` | Create an agent. Profile defaults to `dev`. |
-| `kill #channel` | Terminate the agent. |
-| `restart #channel` | Restart in-place — preserves config, clears active sessions. |
-| `list` | Show all active agents with status. |
-| `status [#channel]` | Detailed status: sessions, monitors, current query. |
+| `!spawn #channel /path [profile]` | Create an agent. Profile defaults to `dev`. |
+| `!kill #channel` | Terminate the agent. |
+| `!restart #channel` | Restart in-place — preserves config, clears active sessions. |
+| `!list` | Show all active agents with status. |
+| `!status [#channel]` | Detailed status: sessions, monitors, current query. |
 
 ### Agent cloning
 
 | Command | Description |
 |---|---|
-| `invite #src to #dst` | Clone an agent's config (cwd + profile) into another channel. |
-| `move #src to #dst` | Clone then kill the source agent. |
+| `!invite #src to #dst` | Clone an agent's config (cwd + profile) into another channel. |
+| `!move #src to #dst` | Clone then kill the source agent. |
 
 ### Memory
 
 | Command | Description |
 |---|---|
-| `memory view #channel` | Print the agent's `MEMORY.md`. |
-| `memory clear #channel` | Clear memory — asks for confirmation. Reply `yes` or `confirm` within 30 s. |
+| `!memory view #channel` | Print the agent's `MEMORY.md`. |
+| `!memory clear #channel` | Clear memory — asks for confirmation. Reply `yes` or `confirm` within 30 s. |
+| `!memory edit #channel` | Show the path to the memory file for manual editing. |
 
 ### History & search
 
 | Command | Description |
 |---|---|
-| `search #channel <query>` | Search channel history for a keyword. |
-| `history #channel [days]` | Summarise recent channel history (default: 7 days). |
+| `!search #channel <query>` | Search channel history for a keyword. |
+| `!history #channel [days]` | Summarise recent channel history (default: 7 days). |
 
 ### Monitors
 
 | Command | Description |
 |---|---|
-| `monitors #channel` | List active log/process monitors for an agent. |
-| `stop monitor #channel <id>` | Stop a specific monitor by ID. |
+| `!monitors #channel` | List active log/process monitors for an agent. |
+| `!stop monitor #channel <id>` | Stop a specific monitor by ID. |
 
 ### Other
 
 | Command | Description |
 |---|---|
-| `help` | Print the full command reference. |
+| `!help` | Print the full command reference. |
 
 ---
 
@@ -512,8 +536,12 @@ These commands are typed directly in a project channel (not `#claude-ops`). They
 
 | Command | Description |
 |---|---|
-| `!new` | Start a fresh Claude session in the current thread. |
-| `!new session <label>` | Start a fresh session with a human-readable label (e.g. `!new session hotfix`). |
+| `!new [label]` | Start a fresh Claude session (optional label, e.g. `!new hotfix`). |
+| `!new --model <model> [label]` | Start a fresh session with a specific model (e.g. `!new --model claude-opus-4-6`). |
+| `!refresh [label] [--model <model>]` | Generate an orientation from the current session, then start fresh. Useful when context gets too long. |
+| `!sessions` | List all available sessions with timestamps, labels, and models. |
+| `!resume <session_id>` | Resume a specific session by ID (supports partial match, e.g. `!resume cc4e`). |
+| `!restart` | Restart the agent in-place — clears all sessions, keeps config. |
 
 ### Query control
 
@@ -533,12 +561,19 @@ These commands are typed directly in a project channel (not `#claude-ops`). They
 | `!stop` | Stop all active monitors. |
 | `!stop watching` | Alias for `!stop`. |
 
-### History & search
+### History & context
 
 | Command | Description |
 |---|---|
 | `!search <query>` | Search this channel's history for a keyword. |
 | `!history [N days]` | Summarise recent history. Default: 7 days. |
+| `!context [N]` | Fetch the last N messages from the channel and send to Claude as context (default: 10). |
+
+### Other
+
+| Command | Description |
+|---|---|
+| `!help` | Show all available in-channel commands. |
 
 ---
 
@@ -550,7 +585,7 @@ Each agent runs under a permission profile that controls which tools Claude can 
 |---|---|---|
 | `read-only` | Read, LS, Grep, Glob | Code review, auditing |
 | `dev` *(default)* | Read, Write, Edit, Bash, LS, Grep, Glob | General development |
-| `ops` | Everything in `dev` + WebFetch | Tasks that need web access |
+| `ops` | Everything in `dev` + WebFetch, WebSearch | Tasks that need web access |
 | `sandbox` | Read, Write, Edit, Bash | Isolated work, no web/search |
 
 Specify the profile when spawning:
@@ -571,12 +606,12 @@ The `⏳ Thinking...` placeholder is silently edited every 60 seconds to show el
 
 ### Milestone notifications
 
-At key intervals the bot posts a **new** message (so you get a notification) with:
+At key intervals the bot posts a **new** message (so you get a Slack notification) with:
 
 - Elapsed time and session label (if set)
-- Last 5 tool calls with their age
-- Tool-call rate
-- A snippet of Claude's current reasoning (~800 chars)
+- Tool call count
+- Stall warning if no activity for 5+ minutes
+- Reminder of `!kill` and `!new session` commands
 
 Default milestone schedule: **1 → 5 → 10 → 20 → 30 → 45 → 60 minutes**, then every 30 minutes.
 
@@ -592,15 +627,45 @@ If the service restarts while a query is in flight, the orphaned `⏳ Thinking..
 
 ## 18. File Attachments
 
-You can share files with Claude directly from Slack. Upload any file (code, logs, screenshots, documents) to a project channel and the agent will receive the file path alongside your message.
+You can share files with Claude directly from Slack. Upload any file (code, logs, screenshots, documents) to a project channel and the agent will receive it alongside your message.
 
-Files are downloaded to `/tmp/claude-slack-bridge-files/{channel_id}/` and cached — the same file is not re-downloaded if it's already present. The agent sees the file's local path, name, size, and MIME type.
+Files are downloaded to `/tmp/slacker-files/{channel_id}/` (configurable via `SLACK_FILE_DIR` env var) and cached — the same file is not re-downloaded if it's already present.
+
+**Text files** (`.txt`, `.md`, `.prompt`, `.rst`, `.log`, and anything with a `text/*` MIME type) under 500 KB are automatically read and their content is injected inline into the prompt. Other files are provided as local paths for Claude to read on demand.
 
 > The `files:read` OAuth scope (step 4) is required for file downloads to work.
 
 ---
 
-## 19. Configuration Reference
+## 19. Auto Features
+
+Claude Slack Bridge includes several automatic behaviors that enhance the agent experience without requiring commands.
+
+### Slack permalink expansion
+
+When your message contains a Slack message permalink (e.g. `https://myworkspace.slack.com/archives/C123ABC/p1234567890`), the bot automatically fetches that message (and its thread replies) and injects the full content into the prompt as XML context. This lets you say things like "look at this discussion" and paste a link.
+
+### File auto-upload
+
+When Claude's response references file paths (e.g. `/home/captain/projects/output.png`), those files are automatically uploaded to the Slack channel so you can view them directly without leaving Slack. Files up to 100 MB are eligible; system paths (`/etc/`, `/proc/`, etc.) are excluded.
+
+> The `files:write` OAuth scope is required for auto-upload to work.
+
+### Stale session recovery
+
+If a resumed Claude session has expired or become corrupted, the bot detects this (exit code 1) and prompts you with three choices:
+
+- **resume** — retry the old session (default after 30 seconds)
+- **new** — start a fresh session with memory loaded
+- **cancel** — abort the query
+
+### SIGTERM auto-retry
+
+If a Claude subprocess is killed by an external signal (OOM killer, admin signal), the bot automatically retries the query with the same session. During a full service shutdown, this is skipped to avoid conflicts.
+
+---
+
+## 20. Configuration Reference
 
 All settings go in `.env`. Required values are marked; the rest are optional with their defaults shown.
 
@@ -609,15 +674,16 @@ All settings go in `.env`. Required values are marked; the rest are optional wit
 | `SLACK_BOT_TOKEN` | *(required)* | Bot OAuth token (`xoxb-…`) |
 | `SLACK_APP_TOKEN` | *(required)* | Socket Mode app token (`xapp-…`) |
 | `OPS_CHANNEL_ID` | *(required)* | Channel ID of `#claude-ops` |
+| `CLAUDE_MODEL` | `claude-sonnet-4-5` | Default Claude model for all worker queries |
 | `MEMORY_MAX_TOKENS` | `3000` | Max tokens injected from `MEMORY.md` per session |
 | `TRANSCRIPT_LOOKBACK_DAYS` | `7` | Days of history used for onboarding and `!history` |
 | `MONITOR_POLL_INTERVAL_SECS` | `30` | Default poll interval for log/process monitors |
-| `MONITOR_MAX_TURNS` | `1` | Max agent turns for monitor significance assessments |
 | `LOG_LEVEL` | `INFO` | Logging verbosity: `DEBUG` / `INFO` / `WARNING` / `ERROR` |
-| `QUERY_TIMEOUT_SECS` | `14400` | Seconds before a query is forcibly cancelled (4 hours) |
+| `QUERY_TIMEOUT_SECS` | `1728000` | Seconds before a query is forcibly cancelled (default: 20 days) |
 | `HEARTBEAT_INTERVAL_SECS` | `60` | How often the `⏳ Thinking…` placeholder is updated |
-| `MILESTONE_NOTIFY_MINS` | `30` | Interval for milestone notifications after the first hour |
+| `MILESTONE_NOTIFY_MINS` | `30` | Interval for milestone notifications after the first hour. Set to `0` to disable. |
 | `STALL_WARN_MINS` | `5` | Minutes with no tool-call activity before a stall warning |
+| `SLACK_FILE_DIR` | `/tmp/slacker-files` | Directory for downloaded Slack file attachments |
 
 ---
 
